@@ -4,9 +4,12 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import androidx.activity.result.ActivityResultCaller
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -120,6 +123,7 @@ internal class LifecyclePermissionManager(
             if (pending != null) {
                 pending.add(deferred)
             } else {
+                warnIfMissingFromManifest(listOf(permission))
                 pendingSingleRequests[permission] = mutableListOf(deferred)
                 currentSingleRequest = PermissionRequest(permission, deferred)
                 singlePermissionLauncher.launch(permission)
@@ -160,6 +164,7 @@ internal class LifecyclePermissionManager(
             currentMultipleRequest = MultiplePermissionRequest(permissions, deferred)
 
             try {
+                warnIfMissingFromManifest(permissions)
                 multiplePermissionLauncher.launch(permissions.toTypedArray())
                 deferred.await().also { cacheStates(it) }
             } catch (cancellation: CancellationException) {
@@ -273,6 +278,40 @@ internal class LifecyclePermissionManager(
         }
     }
 
+    // In debug builds, flag permissions omitted from AndroidManifest.xml so developers don't
+    // mistake an automatic system denial for a user rejection.
+    private fun warnIfMissingFromManifest(permissions: List<String>) {
+        val context = host.contextProvider() ?: return
+        val appInfo = context.applicationInfo ?: return
+        if ((appInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) == 0) return
+
+        val declared = try {
+            val pm = context.packageManager ?: return
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(
+                    context.packageName,
+                    PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong())
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+            }
+            info?.requestedPermissions?.toSet()
+        } catch (_: Exception) {
+            null
+        } ?: return
+
+        permissions.forEach { permission ->
+            if (permission !in declared) {
+                Log.w(
+                    LOG_TAG,
+                    "Permission $permission is not declared in AndroidManifest.xml. " +
+                        "Android will deny it automatically without showing a dialog."
+                )
+            }
+        }
+    }
+
     private fun ensureHostReady() {
         if (
             !this::singlePermissionLauncher.isInitialized ||
@@ -378,6 +417,7 @@ internal class LifecyclePermissionManager(
 }
 
 private const val DENIED_PREFS = "com.vamsi.easyandroidpermissions.denied"
+private const val LOG_TAG = "EasyAndroidPermissions"
 
 /**
  * Lightweight holder describing the environment the permission manager runs inside.
