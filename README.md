@@ -1,7 +1,7 @@
 # EasyAndroidPermissions
 
 [![Android Weekly](https://androidweekly.net/issues/issue-694/badge)](https://androidweekly.net/issues/issue-694)
-[![Maven Central](https://img.shields.io/badge/Maven%20Central-2.3.1-red.svg)](https://central.sonatype.com/artifact/io.github.ivamsi/easyandroidpermissions-core/2.3.1)
+[![Maven Central](https://img.shields.io/badge/Maven%20Central-2.4.0-red.svg)](https://central.sonatype.com/artifact/io.github.ivamsi/easyandroidpermissions-core/2.4.0)
 [![License](https://img.shields.io/badge/License-Apache%202.0-orange.svg)](LICENSE)
 
 Request Android runtime permissions with Kotlin suspend functions instead of managing result callbacks. Use the same PermissionManager API in Jetpack Compose, Activities, and Fragments.
@@ -12,12 +12,12 @@ Make `google()` and `mavenCentral()` available in your dependency repositories. 
 
 ```kotlin
 // Compose apps: includes the core API transitively.
-implementation("io.github.ivamsi:easyandroidpermissions-compose:2.3.1")
+implementation("io.github.ivamsi:easyandroidpermissions-compose:2.4.0")
 ```
 
 ```kotlin
 // View/XML apps: no Compose artifact required.
-implementation("io.github.ivamsi:easyandroidpermissions-core:2.3.1")
+implementation("io.github.ivamsi:easyandroidpermissions-core:2.4.0")
 ```
 
 Add the selected line inside your application module's `dependencies` block. Upgrading from 1.x? Read [MIGRATION.md](MIGRATION.md).
@@ -184,6 +184,39 @@ val granted = manager.requestSpecialPermission(
 )
 ```
 
+## Granular location (`requestLocation`)
+
+Use `requestLocation()` to handle Android's Precise versus Approximate location choice without inspecting individual permission keys:
+
+```kotlin
+when (val result = manager.requestLocation(LocationAccuracy.Precise)) {
+    LocationPermissionResult.Precise -> { /* Use fine location. */ }
+    LocationPermissionResult.Approximate -> {
+        /* Use coarse location, or call requestLocation(LocationAccuracy.Precise) later to prompt an upgrade. */
+    }
+    is LocationPermissionResult.Denied -> { /* Explain denial or link to Settings. */ }
+}
+
+val currentLocation = manager.getLocationPermissionState()
+```
+
+When `desiredAccuracy` is `LocationAccuracy.Precise` (the default), both `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` are requested as required on Android 12+. Pass `LocationAccuracy.Coarse` if your feature only needs approximate location.
+
+## Local network access (`requestLocalNetwork`)
+
+Use `requestLocalNetwork()` for apps that discover or connect to devices on the local network (mDNS, casting, printers, or local servers):
+
+```kotlin
+when (val result = manager.requestLocalNetwork()) {
+    PermissionResult.Granted -> { /* Connect to local network devices. */ }
+    is PermissionResult.Denied -> { /* Explain why local network access is needed. */ }
+}
+
+val currentLocalNetwork = manager.getLocalNetworkState()
+```
+
+Declare `<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />` in your manifest when targeting Android 17 (API 37) or later. On Android 16 (API 36) and earlier, `ACCESS_LOCAL_NETWORK` is not a runtime permission on the platform, so `requestLocalNetwork()` and `getLocalNetworkState()` return `PermissionResult.Granted` automatically.
+
 ## Version-aware permission presets
 
 Use `PermissionPresets` to request version-appropriate permission bundles without writing SDK version checks:
@@ -192,6 +225,29 @@ Use `PermissionPresets` to request version-appropriate permission bundles withou
 val nearbyResults = manager.requestMultiple(PermissionPresets.nearbyDevices())
 val locationResults = manager.requestMultiple(PermissionPresets.location(precise = true))
 val avResults = manager.requestMultiple(PermissionPresets.cameraAndMicrophone())
+```
+
+## Recipe: EasyAndroidPermissions + SnapNotify
+
+If your app uses [SnapNotify](https://github.com/iVamsi/SnapNotify) for Compose snackbars, you can wrap `request()` in a short extension to guide users to Settings after a permanent denial:
+
+```kotlin
+suspend fun PermissionManager.requestWithSnapNotify(
+    context: Context,
+    permission: String,
+    deniedMessage: String = "Permission required to use this feature",
+    actionLabel: String = "Settings",
+): PermissionResult {
+    val result = request(permission)
+    if (result is PermissionResult.Denied && !result.canRequestAgain) {
+        SnapNotify.showWarning(
+            message = deniedMessage,
+            actionLabel = actionLabel,
+            onAction = { context.startActivity(context.createPermissionSettingsIntent()) },
+        )
+    }
+    return result
+}
 ```
 
 ## Core API

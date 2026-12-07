@@ -3,7 +3,10 @@ package com.vamsi.easyandroidpermissions
 import android.Manifest
 import android.app.Application
 import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.util.Log
 import com.vamsi.easyandroidpermissions.internal.LifecyclePermissionManager
 import com.vamsi.easyandroidpermissions.internal.PermissionHost
 import io.mockk.every
@@ -21,7 +24,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -151,5 +156,61 @@ class PermissionStateTrackingTest {
     @Config(sdk = [32])
     fun `media permissions use external storage before Android 13`() {
         assertEquals(listOf(Manifest.permission.READ_EXTERNAL_STORAGE), mediaPermissions(includeVideo = true))
+    }
+
+    @Test
+    fun `debug build logs warning when requested permission is missing from manifest`() = runTest {
+        ShadowLog.clear()
+        context.applicationInfo.flags = context.applicationInfo.flags or ApplicationInfo.FLAG_DEBUGGABLE
+        val pkgInfo = PackageInfo().apply {
+            packageName = context.packageName
+            requestedPermissions = arrayOf(Manifest.permission.CAMERA)
+        }
+        shadowOf(context.packageManager).installPackage(pkgInfo)
+
+        val manager = newManager()
+        val missingAttempt = async(start = CoroutineStart.UNDISPATCHED) {
+            manager.request(Manifest.permission.RECORD_AUDIO)
+        }
+        caller.dispatchSingleResult(false)
+        missingAttempt.await()
+
+        val warnings = ShadowLog.getLogsForTag("EasyAndroidPermissions")
+            .filter { it.type == Log.WARN }
+        assertEquals(1, warnings.size)
+        assertTrue(warnings.first().msg.contains(Manifest.permission.RECORD_AUDIO))
+
+        ShadowLog.clear()
+        val declaredAttempt = async(start = CoroutineStart.UNDISPATCHED) {
+            manager.request(Manifest.permission.CAMERA)
+        }
+        caller.dispatchSingleResult(true)
+        declaredAttempt.await()
+
+        val afterDeclared = ShadowLog.getLogsForTag("EasyAndroidPermissions")
+            .filter { it.type == Log.WARN }
+        assertTrue(afterDeclared.isEmpty())
+    }
+
+    @Test
+    fun `release build does not log manifest warning`() = runTest {
+        ShadowLog.clear()
+        context.applicationInfo.flags = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE.inv()
+        val pkgInfo = PackageInfo().apply {
+            packageName = context.packageName
+            requestedPermissions = emptyArray()
+        }
+        shadowOf(context.packageManager).installPackage(pkgInfo)
+
+        val manager = newManager()
+        val attempt = async(start = CoroutineStart.UNDISPATCHED) {
+            manager.request(Manifest.permission.CAMERA)
+        }
+        caller.dispatchSingleResult(false)
+        attempt.await()
+
+        val warnings = ShadowLog.getLogsForTag("EasyAndroidPermissions")
+            .filter { it.type == Log.WARN }
+        assertTrue(warnings.isEmpty())
     }
 }

@@ -62,8 +62,12 @@ public object PermissionPresets {
         }
 
     /**
-     * Returns the single local network runtime permission (`android.permission.ACCESS_LOCAL_NETWORK`)
-     * introduced in Android 16 (API 36), for use with [PermissionManager.request].
+     * Returns the single local network runtime permission (`android.permission.ACCESS_LOCAL_NETWORK`),
+     * enforced at runtime on Android 17+ (API 37+, opt-in on Android 16), for use with
+     * [PermissionManager.request].
+     *
+     * For version-safe handling that returns [PermissionResult.Granted] automatically on Android 16
+     * and earlier, prefer [PermissionManager.requestLocalNetwork].
      */
     public fun localNetwork(): String = ACCESS_LOCAL_NETWORK
 

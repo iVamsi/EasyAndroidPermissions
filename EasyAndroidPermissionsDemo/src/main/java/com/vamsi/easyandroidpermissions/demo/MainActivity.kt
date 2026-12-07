@@ -47,12 +47,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
+import com.vamsi.easyandroidpermissions.LocationAccuracy
+import com.vamsi.easyandroidpermissions.LocationPermissionResult
 import com.vamsi.easyandroidpermissions.MediaAccess
 import com.vamsi.easyandroidpermissions.PermissionRequired
 import com.vamsi.easyandroidpermissions.PermissionResult
 import com.vamsi.easyandroidpermissions.SpecialPermission
+import com.vamsi.easyandroidpermissions.getLocalNetworkState
+import com.vamsi.easyandroidpermissions.getLocationPermissionState
 import com.vamsi.easyandroidpermissions.getMediaAccess
 import com.vamsi.easyandroidpermissions.isSpecialPermissionGranted
+import com.vamsi.easyandroidpermissions.requestLocalNetwork
+import com.vamsi.easyandroidpermissions.requestLocation
 import com.vamsi.easyandroidpermissions.requestMedia
 import com.vamsi.easyandroidpermissions.requestSpecialPermission
 import com.vamsi.easyandroidpermissions.isGranted
@@ -87,10 +93,14 @@ fun PermissionDemoScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val trackedStates by permissionManager.permissionStates.collectAsState()
     var mediaAccess by remember { mutableStateOf<MediaAccess?>(null) }
+    var locationResult by remember { mutableStateOf<LocationPermissionResult?>(null) }
+    var localNetworkResult by remember { mutableStateOf<PermissionResult?>(null) }
     var canDrawOverlays by remember { mutableStateOf(false) }
     // Tracked states refresh on resume, so this also picks up changes made in Settings.
     LaunchedEffect(trackedStates) {
         mediaAccess = permissionManager.getMediaAccess()
+        locationResult = permissionManager.getLocationPermissionState()
+        localNetworkResult = permissionManager.getLocalNetworkState()
         canDrawOverlays = permissionManager.isSpecialPermissionGranted(SpecialPermission.SystemAlertWindow)
     }
     val commonPermissions = remember {
@@ -343,6 +353,113 @@ fun PermissionDemoScreen(modifier: Modifier = Modifier) {
                 }
             }
         )
+
+        HorizontalDivider()
+
+        Text(
+            text = "Granular Location (Precise vs Approximate)",
+            style = MaterialTheme.typography.titleMedium
+        )
+        Text(
+            text = "Request precise or approximate location. Choosing \"Approximate\" returns " +
+                "LocationPermissionResult.Approximate; request Precise again to prompt an upgrade.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Text(
+            text = "Status: " + when (val loc = locationResult) {
+                LocationPermissionResult.Precise -> "Precise location"
+                LocationPermissionResult.Approximate -> "Approximate location"
+                is LocationPermissionResult.Denied -> if (loc.canRequestAgain) "Denied" else "Denied permanently"
+                null -> "Unknown"
+            },
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = {
+                    scope.launch {
+                        val result = permissionManager.requestLocation(LocationAccuracy.Precise)
+                        locationResult = result
+                        when (result) {
+                            LocationPermissionResult.Precise ->
+                                SnapNotify.showSuccess("✅ Precise location granted")
+                            LocationPermissionResult.Approximate ->
+                                SnapNotify.showInfo("ℹ️ Approximate location granted. Tap Precise again to upgrade.")
+                            is LocationPermissionResult.Denied -> if (result.canRequestAgain) {
+                                SnapNotify.showError("❌ Location access denied")
+                            } else {
+                                showSettingsDialog = "Location"
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    if (locationResult == LocationPermissionResult.Approximate) "Upgrade Precise" else "Precise",
+                    maxLines = 1
+                )
+            }
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        val result = permissionManager.requestLocation(LocationAccuracy.Coarse)
+                        locationResult = permissionManager.getLocationPermissionState()
+                        when (result) {
+                            LocationPermissionResult.Precise,
+                            LocationPermissionResult.Approximate ->
+                                SnapNotify.showSuccess("✅ Approximate location granted")
+                            is LocationPermissionResult.Denied -> if (result.canRequestAgain) {
+                                SnapNotify.showError("❌ Approximate location denied")
+                            } else {
+                                showSettingsDialog = "Location"
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Approximate", maxLines = 1)
+            }
+        }
+
+        HorizontalDivider()
+
+        Text(
+            text = "Local Network (Android 17+)",
+            style = MaterialTheme.typography.titleMedium
+        )
+        Text(
+            text = "Status: " + when (val localNet = localNetworkResult) {
+                PermissionResult.Granted -> "Granted (automatic on Android 16 and earlier)"
+                is PermissionResult.Denied -> if (localNet.canRequestAgain) "Denied" else "Denied permanently"
+                null -> "Unknown"
+            },
+            style = MaterialTheme.typography.bodyMedium
+        )
+        OutlinedButton(
+            onClick = {
+                scope.launch {
+                    val result = permissionManager.requestLocalNetwork()
+                    localNetworkResult = result
+                    when (result) {
+                        PermissionResult.Granted ->
+                            SnapNotify.showSuccess("✅ Local network access granted")
+                        is PermissionResult.Denied -> if (result.canRequestAgain) {
+                            SnapNotify.showError("❌ Local network access denied")
+                        } else {
+                            showSettingsDialog = "Local Network"
+                        }
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Request Local Network Access")
+        }
 
         HorizontalDivider()
 
