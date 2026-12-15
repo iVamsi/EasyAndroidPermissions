@@ -1,26 +1,31 @@
 # EasyAndroidPermissions
 
 [![Android Weekly](https://androidweekly.net/issues/issue-694/badge)](https://androidweekly.net/issues/issue-694)
-[![Maven Central](https://img.shields.io/badge/Maven%20Central-2.4.0-red.svg)](https://central.sonatype.com/artifact/io.github.ivamsi/easyandroidpermissions-core/2.4.0)
+[![Maven Central](https://img.shields.io/badge/Maven%20Central-3.0.0-red.svg)](https://central.sonatype.com/artifact/io.github.ivamsi/easyandroidpermissions-core/3.0.0)
 [![License](https://img.shields.io/badge/License-Apache%202.0-orange.svg)](LICENSE)
 
-Request Android runtime permissions with Kotlin suspend functions instead of managing result callbacks. Use the same PermissionManager API in Jetpack Compose, Activities, and Fragments.
+Request runtime permissions with Kotlin suspend functions instead of managing result callbacks. Use the same API across Jetpack Compose, Activities, Fragments, and Compose Multiplatform (Android and iOS).
 
 ## Installation
 
-Make `google()` and `mavenCentral()` available in your dependency repositories. Choose the artifact for your UI:
+Make `google()` and `mavenCentral()` available in your dependency repositories. Choose the artifact for your platform and UI:
 
 ```kotlin
-// Compose apps: includes the core API transitively.
-implementation("io.github.ivamsi:easyandroidpermissions-compose:2.4.0")
+// Compose Multiplatform (Android + iOS): includes -compose and -core on Android.
+implementation("io.github.ivamsi:easyandroidpermissions-kmp:3.0.0")
 ```
 
 ```kotlin
-// View/XML apps: no Compose artifact required.
-implementation("io.github.ivamsi:easyandroidpermissions-core:2.4.0")
+// Android Jetpack Compose apps: includes the core API transitively.
+implementation("io.github.ivamsi:easyandroidpermissions-compose:3.0.0")
 ```
 
-Add the selected line inside your application module's `dependencies` block. Upgrading from 1.x? Read [MIGRATION.md](MIGRATION.md).
+```kotlin
+// Android View/XML apps: no Compose artifact required.
+implementation("io.github.ivamsi:easyandroidpermissions-core:3.0.0")
+```
+
+Add the selected line inside your module's `dependencies` block. Upgrading from 1.x or 2.x? Read [MIGRATION.md](MIGRATION.md).
 
 ## Quick start: Jetpack Compose
 
@@ -217,6 +222,54 @@ val currentLocalNetwork = manager.getLocalNetworkState()
 
 Declare `<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />` in your manifest when targeting Android 17 (API 37) or later. On Android 16 (API 36) and earlier, `ACCESS_LOCAL_NETWORK` is not a runtime permission on the platform, so `requestLocalNetwork()` and `getLocalNetworkState()` return `PermissionResult.Granted` automatically.
 
+## Kotlin Multiplatform and Compose Multiplatform (`easyandroidpermissions-kmp`)
+
+Use `easyandroidpermissions-kmp` in `commonMain` to share permission requests and declarative Compose UI between Android and iOS (`iosArm64`, `iosSimulatorArm64`):
+
+```kotlin
+import com.vamsi.easyandroidpermissions.kmp.CommonPermission
+import com.vamsi.easyandroidpermissions.kmp.CommonPermissionRequired
+import com.vamsi.easyandroidpermissions.kmp.CommonPermissionResult
+import com.vamsi.easyandroidpermissions.kmp.rememberCommonPermissionState
+import com.vamsi.easyandroidpermissions.kmp.rememberMultiplatformPermissionManager
+
+@Composable
+fun SharedGallerySection() {
+    CommonPermissionRequired(
+        permission = CommonPermission.Gallery,
+        onGranted = { /* Show full gallery. */ },
+        onPartial = { onRequestAgain ->
+            Button(onClick = onRequestAgain) {
+                Text("Select more photos")
+            }
+        },
+        onRationale = { _, onRequest ->
+            Button(onClick = onRequest) {
+                Text("Allow photo access")
+            }
+        },
+        onDenied = { _, onOpenSettings ->
+            Button(onClick = onOpenSettings) {
+                Text("Open Settings")
+            }
+        },
+    )
+}
+```
+
+Supported `CommonPermission` values:
+
+| Permission | Android mapping | iOS mapping |
+| --- | --- | --- |
+| `Camera` | `CAMERA` | `AVCaptureDevice` (`AVMediaTypeVideo`) |
+| `Microphone` | `RECORD_AUDIO` | `AVCaptureDevice` (`AVMediaTypeAudio`) |
+| `LocationPrecise` | `requestLocation(Precise)` (`Approximate` maps to `Partial`) | `CLLocationManager` (reduced accuracy maps to `Partial`) |
+| `LocationCoarse` | `requestLocation(Coarse)` | `CLLocationManager` |
+| `Gallery` | `requestMedia(includeVideo = true)` | `PHPhotoLibrary` (`PHAuthorizationStatusLimited` maps to `Partial`) |
+| `Notifications` | `POST_NOTIFICATIONS` on API 33+, `NotificationManagerCompat` on earlier APIs | `UNUserNotificationCenter` |
+
+Declare the matching Android manifest permissions and iOS `Info.plist` usage descriptions (`NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, `NSPhotoLibraryUsageDescription`, `NSLocationWhenInUseUsageDescription`) in your app targets.
+
 ## Version-aware permission presets
 
 Use `PermissionPresets` to request version-appropriate permission bundles without writing SDK version checks:
@@ -283,9 +336,11 @@ Factory entry points include `ComponentActivity.createPermissionManager()`, `Fra
 
 The core artifact does not require the Compose artifact. Compatibility has not been verified across every toolchain combination or with older toolchains. Validate the published dependency in your app before rollout.
 
-## Try the sample
+## Try the samples
 
-The [EasyAndroidPermissionsDemo](EasyAndroidPermissionsDemo) module contains Activity, Fragment, individual-request, multiple-request, and permission-state examples.
+- [EasyAndroidPermissionsDemo](EasyAndroidPermissionsDemo) – Android demo covering Jetpack Compose, Activities, Fragments, partial media, granular location, local network, special permissions, and the shared CMP screen (`CmpDemoActivity`).
+- [EasyAndroidPermissionsIosDemo](EasyAndroidPermissionsIosDemo) – Native SwiftUI Xcode project linking `EasyAndroidPermissions.framework` (`:easyandroidpermissions-kmp`). Open `EasyAndroidPermissionsIosDemo/EasyAndroidPermissionsIosDemo.xcodeproj` in Xcode and press **Run (`Cmd+R`)**.
+- [samples/cmp-app](samples/cmp-app) – Shared Compose Multiplatform UI (`PermissionsCmpApp`) running identical Kotlin code on Android and iOS Simulator (`./gradlew :samples:cmp-app:packageIosSimulatorApp`).
 
 ## Report an integration problem
 

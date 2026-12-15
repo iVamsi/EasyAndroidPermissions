@@ -25,4 +25,6 @@ rootProject.name = "EasyAndroidPermissions"
 include(":easyandroidpermissions-core")
 project(":easyandroidpermissions-core").projectDir = file("easyandroidpermissions")
 include(":easyandroidpermissions-compose")
+include(":easyandroidpermissions-kmp")
 include(":EasyAndroidPermissionsDemo")
+include(":samples:cmp-app")

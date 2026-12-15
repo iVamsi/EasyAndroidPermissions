@@ -90,5 +90,10 @@ lint/outputs/
 lint/tmp/
 # lint/reports/
 
+# Xcode / iOS build artifacts
+EasyAndroidPermissionsIosDemo/build/
+xcuserdata/
+DerivedData/
+
 # Local planning notes (not for distribution)
 IMPROVEMENTS.md

@@ -36,11 +36,12 @@ jobs:
           ./gradlew
           :easyandroidpermissions-core:publishToMavenLocal
           :easyandroidpermissions-compose:publishToMavenLocal
+          :easyandroidpermissions-kmp:publishToMavenLocal
           -PenableSigning=false
           --stacktrace
 
-      - name: Check
-        run: ./gradlew check --stacktrace
+      - name: Check and build release
+        run: ./gradlew check assembleRelease --stacktrace
 
       - name: Upload reports
         if: always()

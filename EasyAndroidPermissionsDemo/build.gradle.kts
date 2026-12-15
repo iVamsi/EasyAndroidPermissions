@@ -57,8 +57,9 @@ android {
 }
 
 dependencies {
-    // Published artifact from mavenLocal() / Maven Central (not :project). Run publishToMavenLocal first.
-    implementation(libs.easyandroidpermissions.compose)
+    // Published artifacts from mavenLocal() / Maven Central (not :project). Run publishToMavenLocal first.
+    implementation(libs.easyandroidpermissions.kmp)
+    implementation(project(":samples:cmp-app"))
     
     // SnapNotify for elegant snackbars
     implementation(libs.snapnotify)

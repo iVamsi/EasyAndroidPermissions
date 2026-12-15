@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleExecutable</key>
+    <string>EasyPermissionsCmpApp</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.vamsi.easyandroidpermissions.samples.cmp</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>EasyPermissionsCmpApp</string>
+    <key>CFBundleDisplayName</key>
+    <string>EasyPermissions CMP</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>3.0.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSRequiresIPhoneOS</key>
+    <true/>
+    <key>CADisableMinimumFrameDurationOnPhone</key>
+    <true/>
+    <key>NSCameraUsageDescription</key>
+    <string>EasyPermissions CMP requests camera access to demonstrate shared Compose Multiplatform camera permissions.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>EasyPermissions CMP requests microphone access to demonstrate shared Compose Multiplatform microphone permissions.</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>EasyPermissions CMP requests photo library access to demonstrate full and partial gallery permissions.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>EasyPermissions CMP requests location access to demonstrate precise and approximate location permissions.</string>
+    <key>UIApplicationSceneManifest</key>
+    <dict>
+        <key>UIApplicationSupportsMultipleScenes</key>
+        <false/>
+    </dict>
+    <key>UILaunchScreen</key>
+    <dict/>
+    <key>UIRequiredDeviceCapabilities</key>
+    <array>
+        <string>arm64</string>
+    </array>
+    <key>UISupportedInterfaceOrientations</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+    </array>
+</dict>
+</plist>

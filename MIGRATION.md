@@ -1,4 +1,31 @@
-# Migrating to 2.0.0
+# Migration guide
+
+## Migrating to 3.0.0
+
+Version **3.0.0** removes one previously deprecated factory overload and adds the Kotlin Multiplatform / Compose Multiplatform artifact.
+
+### 1. Removed `PermissionManagerFactory.create(registryOwner, …)`
+
+`PermissionManagerFactory.create(ActivityResultRegistryOwner, ...)` was deprecated in 2.3.0 and is removed in 3.0.0. Pass both a `LifecycleOwner` and an `ActivityResultCaller` instead:
+
+```kotlin
+val manager = PermissionManagerFactory.create(
+    lifecycleOwner = myLifecycleOwner,
+    caller = myActivityResultCaller,
+    contextProvider = { myContext },
+    rationaleProvider = { permission -> shouldShowRationale(permission) },
+)
+```
+
+No other APIs in `easyandroidpermissions-core` or `easyandroidpermissions-compose` changed incompatibly.
+
+### 2. Optional: adopt `easyandroidpermissions-kmp`
+
+For Compose Multiplatform apps targeting Android and iOS, add `io.github.ivamsi:easyandroidpermissions-kmp:3.0.0` in `commonMain` and use `CommonPermission`, `rememberMultiplatformPermissionManager()`, `rememberCommonPermissionState()`, and `CommonPermissionRequired()`.
+
+---
+
+## Migrating to 2.0.0
 
 Version **2.0.0** is a **major** release: Maven coordinates changed and the `PermissionManager` API moved from `Boolean`-based results to `PermissionResult`. Upgrade when you are ready to update dependencies and call sites.
 
